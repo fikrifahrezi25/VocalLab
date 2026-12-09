@@ -841,7 +841,7 @@ async function evaluateAudioWithBlob(wavBlob, text, mode) {
         console.log('Step 1: Creating FormData for transcription...');
         const formData = new FormData();
         formData.append('file', wavBlob, 'recording.wav');
-        formData.append('model', 'openai/whisper-large-v3-turbo');
+        formData.append('model', 'openai/gpt-transcribe'); // Quest-compatible transcription model
         
         console.log('Step 2: Calling transcription API...');
         const transcriptionResponse = await fetch(`${API_BASE}/v1/audio/transcriptions`, {
