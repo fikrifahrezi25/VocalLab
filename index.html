@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocalLab - AI Voice Training Studio</title>
+    <meta name="description" content="Practice speaking and singing with AI-powered feedback. Real-time pitch detection and voice analysis.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Pollinations UI for Connect Button -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Background Effects -->
+    <div class="bg-effects">
+        <div class="bg-orb orb-1"></div>
+        <div class="bg-orb orb-2"></div>
+        <div class="bg-grid"></div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="app-container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-content">
+                <div class="nav-left">
+                    <div class="logo">
+                        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                            <circle cx="16" cy="16" r="14" stroke="url(#gradient1)" stroke-width="2"/>
+                            <path d="M16 8v16M12 12l4-4 4 4M12 20l4 4 4-4" stroke="url(#gradient1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <defs>
+                                <linearGradient id="gradient1" x1="0" y1="0" x2="32" y2="32">
+                                    <stop offset="0%" stop-color="#06b6d4"/>
+                                    <stop offset="100%" stop-color="#10b981"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div>
+                            <h1>VocalLab</h1>
+                            <span>AI Voice Training</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="nav-center">
+                    <div class="mode-switcher">
+                        <button class="mode-btn active" data-mode="speaking">
+                            <span class="mode-icon">🗣️</span>
+                            <span class="mode-text">Speaking</span>
+                        </button>
+                        <button class="mode-btn" data-mode="singing">
+                            <span class="mode-icon">🎵</span>
+                            <span class="mode-text">Singing</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="nav-right">
+                    <div class="connection-status" id="connectionStatus">
+                        <div class="status-dot"></div>
+                        <span>Not Connected</span>
+                    </div>
+                    <polli-connect budget="5" expiry="7" models="openai/gpt-5.4-nano,openai/gpt-audio-mini"></polli-connect>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Warning Banner -->
+        <div class="warning-banner" id="warningBanner">
+            <div class="warning-content">
+                <span class="warning-icon">⚠️</span>
+                <div>
+                    <strong>Connection Required</strong>
+                    <p>Please connect your Pollinations account to start practicing. You'll need a small budget ($5 recommended).</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Stats Panel -->
+            <div class="stats-panel" id="statsPanel">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalSessions">0</div>
+                    <div class="stat-label">Total Sessions</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value speaking-stat" id="avgSpeaking">0</div>
+                    <div class="stat-label">🗣️ Avg Speaking</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value singing-stat" id="avgSinging">0</div>
+                    <div class="stat-label">🎵 Avg Singing</div>
+                </div>
+            </div>
+
+            <!-- Speaking Studio -->
+            <div class="studio speaking-studio active" id="speakingStudio">
+                <div class="studio-grid">
+                    <!-- Left Column -->
+                    <div class="studio-left">
+                        <!-- Category Selection -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-cyan">Practice Category</h2>
+                            <div class="category-grid" id="speakingCategories">
+                                <button class="category-btn active" data-category="conversation">
+                                    <span class="category-icon">💬</span>
+                                    <span class="category-name">Daily Conversation</span>
+                                </button>
+                                <button class="category-btn" data-category="pronunciation">
+                                    <span class="category-icon">🗣️</span>
+                                    <span class="category-name">Pronunciation</span>
+                                </button>
+                                <button class="category-btn" data-category="tonguetwister">
+                                    <span class="category-icon">👅</span>
+                                    <span class="category-name">Tongue Twisters</span>
+                                </button>
+                                <button class="category-btn" data-category="publicspeaking">
+                                    <span class="category-icon">🎤</span>
+                                    <span class="category-name">Public Speaking</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Difficulty -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-cyan">Difficulty Level</h2>
+                            <div class="difficulty-buttons" id="speakingDifficulty">
+                                <button class="diff-btn active" data-level="Beginner">Beginner</button>
+                                <button class="diff-btn" data-level="Intermediate">Intermediate</button>
+                                <button class="diff-btn" data-level="Pro">Pro</button>
+                            </div>
+                        </div>
+
+                        <!-- Practice Material -->
+                        <div class="glass-card practice-material">
+                            <div class="card-header">
+                                <h2 class="card-title gradient-text-cyan">Practice Material</h2>
+                                <button class="btn btn-primary btn-sm" id="generateSpeakingBtn">
+                                    🎲 Generate
+                                </button>
+                            </div>
+                            <div class="material-content" id="speakingMaterial">
+                                <div class="empty-state">
+                                    <p>Click "Generate" to get practice material</p>
+                                </div>
+                            </div>
+                            <button class="btn btn-secondary btn-sm btn-full" id="listenExampleBtn" style="display: none;">
+                                🔊 Listen to Example
+                            </button>
+                        </div>
+
+                        <!-- Recording -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-cyan">Record Your Practice</h2>
+                            <canvas class="visualizer" id="speakingVisualizer" width="600" height="120"></canvas>
+                            <div class="recording-timer" id="speakingTimer" style="display: none;">
+                                <span class="timer-text">00:00</span>
+                                <span class="timer-label">Recording...</span>
+                            </div>
+                            <div class="recording-controls">
+                                <button class="btn btn-primary btn-large" id="recordSpeakingBtn">
+                                    🎤 Start Recording
+                                </button>
+                                <button class="btn btn-secondary" id="playSpeakingBtn" style="display: none;">
+                                    ▶️ Play
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="studio-right">
+                        <div class="glass-card results-card">
+                            <h2 class="card-title gradient-text-cyan">AI Evaluation</h2>
+                            <div class="evaluation-content" id="speakingEvaluation">
+                                <div class="empty-state">
+                                    <p>Record your practice to see AI evaluation</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Singing Studio -->
+            <div class="studio singing-studio" id="singingStudio">
+                <div class="studio-grid">
+                    <!-- Left Column -->
+                    <div class="studio-left">
+                        <!-- Exercise Selection -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-emerald">Vocal Exercise</h2>
+                            <div class="category-grid" id="singingExercises">
+                                <button class="category-btn active" data-exercise="warmup">
+                                    <span class="category-icon">🎵</span>
+                                    <span class="category-name">Warmup Scales</span>
+                                </button>
+                                <button class="category-btn" data-exercise="intervals">
+                                    <span class="category-icon">⬆️</span>
+                                    <span class="category-name">Interval Jumps</span>
+                                </button>
+                                <button class="category-btn" data-exercise="chorus">
+                                    <span class="category-icon">🎤</span>
+                                    <span class="category-name">Pop Chorus</span>
+                                </button>
+                                <button class="category-btn" data-exercise="sustained">
+                                    <span class="category-icon">〰️</span>
+                                    <span class="category-name">Sustained Note</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Difficulty -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-emerald">Difficulty Level</h2>
+                            <div class="difficulty-buttons" id="singingDifficulty">
+                                <button class="diff-btn active" data-level="Beginner">Beginner</button>
+                                <button class="diff-btn" data-level="Intermediate">Intermediate</button>
+                                <button class="diff-btn" data-level="Pro">Pro</button>
+                            </div>
+                        </div>
+
+                        <!-- Exercise Instructions -->
+                        <div class="glass-card practice-material">
+                            <div class="card-header">
+                                <h2 class="card-title gradient-text-emerald">Exercise Instructions</h2>
+                                <button class="btn btn-primary btn-sm btn-emerald" id="generateSingingBtn">
+                                    🎲 Generate
+                                </button>
+                            </div>
+                            <div class="material-content" id="singingMaterial">
+                                <div class="empty-state">
+                                    <p>Click "Generate" to get vocal exercise</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recording -->
+                        <div class="glass-card">
+                            <h2 class="card-title gradient-text-emerald">Record Your Voice</h2>
+                            <canvas class="visualizer" id="singingVisualizer" width="600" height="120"></canvas>
+                            <div class="recording-timer" id="singingTimer" style="display: none;">
+                                <span class="timer-text">00:00</span>
+                                <span class="timer-label">Recording...</span>
+                            </div>
+                            <div class="pitch-stats" id="pitchStats" style="display: none;">
+                                <div class="pitch-stat">
+                                    <span class="pitch-stat-value" id="inTunePercent">0%</span>
+                                    <span class="pitch-stat-label">In-Tune</span>
+                                </div>
+                                <div class="pitch-stat">
+                                    <span class="pitch-stat-value sharp" id="sharpPercent">0%</span>
+                                    <span class="pitch-stat-label">Sharp</span>
+                                </div>
+                                <div class="pitch-stat">
+                                    <span class="pitch-stat-value flat" id="flatPercent">0%</span>
+                                    <span class="pitch-stat-label">Flat</span>
+                                </div>
+                            </div>
+                            <div class="recording-controls">
+                                <button class="btn btn-primary btn-large btn-emerald" id="recordSingingBtn">
+                                    🎤 Start Recording
+                                </button>
+                                <button class="btn btn-secondary" id="playSingingBtn" style="display: none;">
+                                    ▶️ Play
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="studio-right">
+                        <!-- Pitch Tuner -->
+                        <div class="glass-card pitch-tuner" id="pitchTuner" style="display: none;">
+                            <h3 class="card-subtitle">Real-Time Pitch Tuner</h3>
+                            <div class="tuner-gauge">
+                                <svg class="gauge-svg" viewBox="0 0 200 100">
+                                    <!-- Background arc -->
+                                    <path d="M 20 90 A 80 80 0 0 1 180 90" fill="none" stroke="rgba(100, 116, 139, 0.3)" stroke-width="8"/>
+                                    <!-- Colored segments -->
+                                    <path d="M 20 90 A 80 80 0 0 1 60 40" fill="none" stroke="#ef4444" stroke-width="8"/>
+                                    <path d="M 60 40 A 80 80 0 0 1 90 20" fill="none" stroke="#f59e0b" stroke-width="8"/>
+                                    <path d="M 90 20 A 80 80 0 0 1 110 20" fill="none" stroke="#10b981" stroke-width="8"/>
+                                    <path d="M 110 20 A 80 80 0 0 1 140 40" fill="none" stroke="#f59e0b" stroke-width="8"/>
+                                    <path d="M 140 40 A 80 80 0 0 1 180 90" fill="none" stroke="#ef4444" stroke-width="8"/>
+                                </svg>
+                                <div class="gauge-needle" id="gaugeNeedle"></div>
+                                <div class="gauge-center"></div>
+                            </div>
+                            <div class="pitch-display" id="pitchDisplay">
+                                <div class="pitch-note">--</div>
+                                <div class="pitch-freq">0 Hz</div>
+                                <div class="pitch-cents">0 cents</div>
+                            </div>
+                            <div class="tuning-status" id="tuningStatus">
+                                <span>Waiting for sound...</span>
+                            </div>
+                        </div>
+
+                        <!-- Evaluation -->
+                        <div class="glass-card results-card">
+                            <h2 class="card-title gradient-text-emerald">Vocal Coach Evaluation</h2>
+                            <div class="evaluation-content" id="singingEvaluation">
+                                <div class="empty-state">
+                                    <p>Record your singing to see evaluation</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Powered by <strong class="gradient-text-cyan">Pollinations AI</strong> • Quest #20022</p>
+            <p class="footer-small">Models: gpt-5.4-nano • gpt-audio-mini</p>
+        </footer>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <p class="loading-text" id="loadingText">Processing...</p>
+    </div>
+
+    <!-- Scripts -->
+    <script src="app.js"></script>
+</body>
+</html>
