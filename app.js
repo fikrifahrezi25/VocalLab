@@ -196,46 +196,87 @@ async function generatePracticeMaterial(category, difficulty, mode) {
                 content: prompt
             }
         ],
-        temperature: 0.7,
-        max_tokens: 500
+        temperature: 0.9,
+        max_tokens: 500,
+        seed: Math.floor(Math.random() * 1000000)
     });
     
     return data.choices[0].message.content;
 }
 
 async function evaluateAudio(audioBase64, text, mode) {
+    console.log('=== Starting Audio Evaluation ===');
+    console.log('Mode:', mode);
+    console.log('Target text:', text);
+    console.log('Audio base64 length:', audioBase64.length);
+    
     try {
-        // Step 1: First transcribe the audio using /v1/audio/transcriptions
-        console.log('Step 1: Transcribing audio...');
+        // Step 1: Transcribe the audio
+        console.log('Step 1: Converting base64 to blob...');
+        const audioBlob = await base64ToBlob(audioBase64, 'audio/wav');
+        console.log('Blob created:', audioBlob.size, 'bytes');
         
-        const transcriptionData = await callPollinationsAPI('/v1/audio/transcriptions', {
-            file: `data:audio/wav;base64,${audioBase64}`,
-            model: 'openai/whisper-large-v3-turbo'
+        console.log('Step 2: Creating FormData...');
+        const formData = new FormData();
+        formData.append('file', audioBlob, 'recording.wav');
+        formData.append('model', 'openai/whisper-large-v3-turbo');
+        
+        console.log('Step 3: Sending to transcription API...');
+        const transcriptionResponse = await fetch(`${API_BASE}/v1/audio/transcriptions`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${state.apiKey}`
+            },
+            body: formData
         });
         
-        const transcript = transcriptionData.text || 'Could not transcribe audio';
-        console.log('Transcription result:', transcript);
+        console.log('Transcription response status:', transcriptionResponse.status);
         
-        // Step 2: Then analyze with text model
-        console.log('Step 2: Analyzing with AI...');
+        if (!transcriptionResponse.ok) {
+            const errorText = await transcriptionResponse.text();
+            console.error('Transcription API error response:', errorText);
+            throw new Error(`Transcription failed with status ${transcriptionResponse.status}: ${errorText}`);
+        }
+        
+        const transcriptionData = await transcriptionResponse.json();
+        console.log('Transcription data:', transcriptionData);
+        
+        const transcript = transcriptionData.text || '';
+        console.log('Transcript:', transcript);
+        
+        if (!transcript) {
+            throw new Error('Empty transcript received');
+        }
+        
+        // Step 2: Analyze with AI
+        console.log('Step 4: Analyzing with AI...');
         
         const systemPrompt = mode === 'speaking'
-            ? `You are an expert speech coach. The user practiced: "${text}". They said: "${transcript}". Provide evaluation in JSON format:
-{
-  "score": number (0-100),
-  "transcript": "${transcript}",
-  "wordsToImprove": ["word1", "word2"],
-  "intonationTips": "string",
-  "overallFeedback": "string"
-}`
-            : `You are a professional vocal coach. The exercise was: "${text}". Transcript: "${transcript}". Provide evaluation in JSON format:
-{
-  "score": number (0-100),
-  "pitchAccuracy": "string",
-  "breathControl": "string",
-  "toneQuality": "string",
-  "overallFeedback": "string"
-}`;
+            ? `You are an expert speech coach. Evaluate this speaking practice.
+
+Target text: "${text}"
+What they said: "${transcript}"
+
+Provide a JSON evaluation with:
+- score (0-100): Accuracy and fluency
+- wordsToImprove: Array of words that need work
+- intonationTips: Specific advice on intonation
+- overallFeedback: Encouraging summary
+
+Be specific and constructive.`
+            : `You are a professional vocal coach. Evaluate this singing practice.
+
+Exercise: "${text}"
+Transcript: "${transcript}"
+
+Provide a JSON evaluation with:
+- score (0-100): Overall vocal performance
+- pitchAccuracy: Assessment of pitch control
+- breathControl: Assessment of breathing technique
+- toneQuality: Assessment of tone quality
+- overallFeedback: Encouraging summary
+
+Be specific and constructive.`;
         
         const analysisData = await callPollinationsAPI('/v1/chat/completions', {
             model: 'openai/gpt-5.4-nano',
@@ -246,64 +287,51 @@ async function evaluateAudio(audioBase64, text, mode) {
                 },
                 {
                     role: 'user',
-                    content: 'Please evaluate this performance.'
+                    content: 'Please provide the evaluation in valid JSON format.'
                 }
             ],
-            response_format: { type: 'json_object' }
+            response_format: { type: 'json_object' },
+            temperature: 0.7
         });
         
-        // Validate response structure
-        if (!analysisData || !analysisData.choices || !analysisData.choices[0] || !analysisData.choices[0].message) {
-            console.error('Invalid API response:', analysisData);
-            throw new Error('Invalid response from AI analysis');
+        console.log('Analysis data:', analysisData);
+        
+        if (!analysisData?.choices?.[0]?.message?.content) {
+            throw new Error('Invalid analysis response structure');
         }
         
-        const content = analysisData.choices[0].message.content;
-        const evaluation = JSON.parse(content);
+        const evaluation = JSON.parse(analysisData.choices[0].message.content);
+        console.log('Parsed evaluation:', evaluation);
         
-        // Ensure transcript is included
+        // Add transcript to evaluation
         if (mode === 'speaking') {
             evaluation.transcript = transcript;
-        }
-        
-        // Validate evaluation structure
-        if (mode === 'speaking') {
-            if (typeof evaluation.score !== 'number') evaluation.score = 75;
-            if (!evaluation.transcript) evaluation.transcript = transcript;
-            if (!Array.isArray(evaluation.wordsToImprove)) evaluation.wordsToImprove = [];
-            if (!evaluation.intonationTips) evaluation.intonationTips = 'Keep practicing!';
-            if (!evaluation.overallFeedback) evaluation.overallFeedback = 'Good effort!';
+            
+            // Validate and set defaults
+            evaluation.score = typeof evaluation.score === 'number' ? evaluation.score : 75;
+            evaluation.wordsToImprove = Array.isArray(evaluation.wordsToImprove) ? evaluation.wordsToImprove : [];
+            evaluation.intonationTips = evaluation.intonationTips || 'Keep practicing with natural rhythm.';
+            evaluation.overallFeedback = evaluation.overallFeedback || 'Good effort! Continue practicing.';
         } else {
-            if (typeof evaluation.score !== 'number') evaluation.score = 75;
-            if (!evaluation.pitchAccuracy) evaluation.pitchAccuracy = 'Good pitch control';
-            if (!evaluation.breathControl) evaluation.breathControl = 'Steady breathing';
-            if (!evaluation.toneQuality) evaluation.toneQuality = 'Clear tone';
-            if (!evaluation.overallFeedback) evaluation.overallFeedback = 'Keep practicing!';
+            // Validate and set defaults for singing
+            evaluation.score = typeof evaluation.score === 'number' ? evaluation.score : 75;
+            evaluation.pitchAccuracy = evaluation.pitchAccuracy || 'Good pitch control';
+            evaluation.breathControl = evaluation.breathControl || 'Steady breathing';
+            evaluation.toneQuality = evaluation.toneQuality || 'Clear tone';
+            evaluation.overallFeedback = evaluation.overallFeedback || 'Keep practicing!';
         }
         
+        console.log('=== Evaluation Complete ===');
         return evaluation;
         
     } catch (error) {
-        console.error('Evaluation error:', error);
+        console.error('=== Evaluation Error ===');
+        console.error('Error name:', error.name);
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
         
-        // Return fallback evaluation
-        if (mode === 'speaking') {
-            return {
-                score: 75,
-                transcript: 'Audio processing unavailable. Please check your connection and balance.',
-                wordsToImprove: [],
-                intonationTips: 'The evaluation service is currently unavailable. Your recording was successful.',
-                overallFeedback: 'Please try again or check your Pollinations balance.'
-            };
-        } else {
-            return {
-                score: 75,
-                pitchAccuracy: 'Evaluation unavailable',
-                breathControl: 'Evaluation unavailable',
-                toneQuality: 'Evaluation unavailable',
-                overallFeedback: 'The evaluation service is currently unavailable. Please try again or check your Pollinations balance.'
-            };
-        }
+        // Re-throw to let handleEvaluate show the actual error
+        throw error;
     }
 }
 
@@ -500,6 +528,19 @@ function blobToBase64(blob) {
         };
         reader.onerror = reject;
         reader.readAsDataURL(blob);
+    });
+}
+
+function base64ToBlob(base64, mimeType) {
+    return new Promise((resolve) => {
+        const byteCharacters = atob(base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: mimeType });
+        resolve(blob);
     });
 }
 
@@ -757,16 +798,17 @@ async function handleEvaluate(mode) {
     showLoading('AI is analyzing your performance...');
     
     try {
+        console.log('=== Starting evaluation ===');
+        console.log('Original blob size:', state[mode].recordedBlob.size, 'bytes');
+        console.log('Original blob type:', state[mode].recordedBlob.type);
+        
         console.log('Converting audio to WAV...');
         const wavBlob = await convertToWav(state[mode].recordedBlob);
         console.log('WAV blob size:', wavBlob.size, 'bytes');
         
-        console.log('Converting to base64...');
-        const audioBase64 = await blobToBase64(wavBlob);
-        console.log('Base64 length:', audioBase64.length);
-        
-        console.log('Calling evaluation API...');
-        const evaluation = await evaluateAudio(audioBase64, state[mode].material, mode);
+        // Send WAV blob directly (no base64 conversion needed)
+        console.log('Calling evaluation with WAV blob...');
+        const evaluation = await evaluateAudioWithBlob(wavBlob, state[mode].material, mode);
         console.log('Evaluation result:', evaluation);
         
         // Display results
@@ -779,10 +821,133 @@ async function handleEvaluate(mode) {
         saveSession(sessionType, evaluation.score);
         
     } catch (error) {
-        console.error('Evaluation error:', error);
-        showError(`Failed to evaluate: ${error.message}`);
+        console.error('=== Evaluation failed ===');
+        console.error('Error:', error);
+        showError(`Evaluation failed: ${error.message}. Please check console for details.`);
     } finally {
         hideLoading();
+    }
+}
+
+// New function: Evaluate using blob directly
+async function evaluateAudioWithBlob(wavBlob, text, mode) {
+    console.log('=== Starting Audio Evaluation (Blob Method) ===');
+    console.log('Mode:', mode);
+    console.log('Target text:', text);
+    console.log('WAV blob size:', wavBlob.size, 'bytes');
+    
+    try {
+        // Step 1: Transcribe the audio
+        console.log('Step 1: Creating FormData for transcription...');
+        const formData = new FormData();
+        formData.append('file', wavBlob, 'recording.wav');
+        formData.append('model', 'openai/whisper-large-v3-turbo');
+        
+        console.log('Step 2: Calling transcription API...');
+        const transcriptionResponse = await fetch(`${API_BASE}/v1/audio/transcriptions`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${state.apiKey}`
+            },
+            body: formData
+        });
+        
+        console.log('Transcription response status:', transcriptionResponse.status);
+        console.log('Transcription response headers:', Object.fromEntries(transcriptionResponse.headers.entries()));
+        
+        if (!transcriptionResponse.ok) {
+            const errorText = await transcriptionResponse.text();
+            console.error('Transcription API error:', errorText);
+            throw new Error(`Transcription failed (${transcriptionResponse.status}): ${errorText.substring(0, 200)}`);
+        }
+        
+        const transcriptionData = await transcriptionResponse.json();
+        console.log('Transcription data:', transcriptionData);
+        
+        const transcript = transcriptionData.text || '';
+        console.log('Transcript:', transcript);
+        
+        if (!transcript) {
+            throw new Error('Empty transcript - audio may be too short or unclear');
+        }
+        
+        // Step 2: Analyze with AI
+        console.log('Step 3: Analyzing with AI...');
+        
+        const systemPrompt = mode === 'speaking'
+            ? `You are an expert speech coach. Evaluate this speaking practice.
+
+Target text: "${text}"
+What they said: "${transcript}"
+
+Provide a JSON evaluation with these exact fields:
+{
+  "score": (number 0-100),
+  "wordsToImprove": (array of strings),
+  "intonationTips": (string),
+  "overallFeedback": (string)
+}`
+            : `You are a professional vocal coach. Evaluate this singing practice.
+
+Exercise: "${text}"
+Transcript: "${transcript}"
+
+Provide a JSON evaluation with these exact fields:
+{
+  "score": (number 0-100),
+  "pitchAccuracy": (string),
+  "breathControl": (string),
+  "toneQuality": (string),
+  "overallFeedback": (string)
+}`;
+        
+        const analysisData = await callPollinationsAPI('/v1/chat/completions', {
+            model: 'openai/gpt-5.4-nano',
+            messages: [
+                {
+                    role: 'system',
+                    content: systemPrompt
+                },
+                {
+                    role: 'user',
+                    content: 'Please provide the evaluation as valid JSON.'
+                }
+            ],
+            response_format: { type: 'json_object' },
+            temperature: 0.7
+        });
+        
+        console.log('Analysis response:', analysisData);
+        
+        if (!analysisData?.choices?.[0]?.message?.content) {
+            throw new Error('Invalid analysis response - no content');
+        }
+        
+        const evaluation = JSON.parse(analysisData.choices[0].message.content);
+        console.log('Parsed evaluation:', evaluation);
+        
+        // Add transcript and validate
+        if (mode === 'speaking') {
+            evaluation.transcript = transcript;
+            evaluation.score = typeof evaluation.score === 'number' ? Math.round(evaluation.score) : 75;
+            evaluation.wordsToImprove = Array.isArray(evaluation.wordsToImprove) ? evaluation.wordsToImprove : [];
+            evaluation.intonationTips = evaluation.intonationTips || 'Focus on natural rhythm and emphasis.';
+            evaluation.overallFeedback = evaluation.overallFeedback || 'Good effort! Keep practicing.';
+        } else {
+            evaluation.score = typeof evaluation.score === 'number' ? Math.round(evaluation.score) : 75;
+            evaluation.pitchAccuracy = evaluation.pitchAccuracy || 'Good pitch control';
+            evaluation.breathControl = evaluation.breathControl || 'Steady breathing';
+            evaluation.toneQuality = evaluation.toneQuality || 'Clear tone quality';
+            evaluation.overallFeedback = evaluation.overallFeedback || 'Keep up the practice!';
+        }
+        
+        console.log('=== Evaluation Complete ===');
+        return evaluation;
+        
+    } catch (error) {
+        console.error('=== Evaluation Error ===');
+        console.error('Error:', error);
+        throw error; // Re-throw so handleEvaluate can display it
     }
 }
 
