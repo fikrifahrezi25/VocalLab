@@ -125,8 +125,8 @@ Built for **Pollinations Quest #20022 [pollinations/pollinations#20022](https://
 - **Web Audio API** - Recording, analysis, pitch detection
 - **Canvas API** - Real-time visualizers
 - **Pollinations AI API:**
-  - `gpt-5.4-nano` - Text generation
-  - `gpt-audio-mini` - Audio evaluation with multimodal input
+  - `gpt-5.4-nano` - Text generation & analysis
+  - `gpt-transcribe` - Audio transcription (Quest-compatible)
 
 ### Browser Requirements
 - **Modern browsers:** Chrome 90+, Edge 90+, Firefox 88+
@@ -259,7 +259,7 @@ Your audio recordings are:
 ## 🎯 Quest Completion Criteria
 
 ✅ **Frontend-Only:** Pure HTML/CSS/JS, no build tools  
-✅ **Pollinations Models:** `gpt-5.4-nano` + `gpt-audio-mini`  
+✅ **Pollinations Models:** `gpt-5.4-nano` + `gpt-transcribe` (Quest-compatible)
 ✅ **User Pays:** BYOP via Pollinations Connect  
 ✅ **Speaking Practice:** Categories, difficulty, AI feedback  
 ✅ **Singing Practice:** Real-time pitch detection, vocal coaching  
