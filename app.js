@@ -204,51 +204,41 @@ async function generatePracticeMaterial(category, difficulty, mode) {
 }
 
 async function evaluateAudio(audioBase64, text, mode) {
-    const systemPrompt = mode === 'speaking'
-        ? `You are an expert speech coach. Analyze the audio and provide:
-1. Score (0-100)
-2. Transcript
-3. Words needing improvement
-4. Intonation tips
-5. Overall feedback
-
-Respond in JSON format:
+    try {
+        // Step 1: First transcribe the audio using /v1/audio/transcriptions
+        console.log('Step 1: Transcribing audio...');
+        
+        const transcriptionData = await callPollinationsAPI('/v1/audio/transcriptions', {
+            file: `data:audio/wav;base64,${audioBase64}`,
+            model: 'openai/whisper-large-v3-turbo'
+        });
+        
+        const transcript = transcriptionData.text || 'Could not transcribe audio';
+        console.log('Transcription result:', transcript);
+        
+        // Step 2: Then analyze with text model
+        console.log('Step 2: Analyzing with AI...');
+        
+        const systemPrompt = mode === 'speaking'
+            ? `You are an expert speech coach. The user practiced: "${text}". They said: "${transcript}". Provide evaluation in JSON format:
 {
-  "score": number,
-  "transcript": "string",
+  "score": number (0-100),
+  "transcript": "${transcript}",
   "wordsToImprove": ["word1", "word2"],
   "intonationTips": "string",
   "overallFeedback": "string"
 }`
-        : `You are a professional vocal coach. Analyze the singing and provide:
-1. Score (0-100)
-2. Pitch accuracy assessment
-3. Breath control feedback
-4. Tone quality analysis
-5. Overall feedback
-
-Respond in JSON format:
+            : `You are a professional vocal coach. The exercise was: "${text}". Transcript: "${transcript}". Provide evaluation in JSON format:
 {
-  "score": number,
+  "score": number (0-100),
   "pitchAccuracy": "string",
   "breathControl": "string",
   "toneQuality": "string",
   "overallFeedback": "string"
 }`;
-    
-    const userPrompt = mode === 'speaking'
-        ? `Target text: "${text}"\n\nEvaluate the speech.`
-        : `Exercise: ${text}\n\nEvaluate the vocal performance.`;
-    
-    try {
-        // For gpt-audio-mini, we need to use the proper structure
-        const data = await callPollinationsAPI('/v1/chat/completions', {
-            model: 'openai/gpt-audio-mini',
-            modalities: ['text', 'audio'],
-            audio: {
-                voice: 'alloy',
-                format: 'wav'
-            },
+        
+        const analysisData = await callPollinationsAPI('/v1/chat/completions', {
+            model: 'openai/gpt-5.4-nano',
             messages: [
                 {
                     role: 'system',
@@ -256,37 +246,30 @@ Respond in JSON format:
                 },
                 {
                     role: 'user',
-                    content: [
-                        {
-                            type: 'text',
-                            text: userPrompt
-                        },
-                        {
-                            type: 'input_audio',
-                            input_audio: {
-                                data: audioBase64,
-                                format: 'wav'
-                            }
-                        }
-                    ]
+                    content: 'Please evaluate this performance.'
                 }
             ],
             response_format: { type: 'json_object' }
         });
         
         // Validate response structure
-        if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
-            console.error('Invalid API response:', data);
-            throw new Error('Invalid response from API');
+        if (!analysisData || !analysisData.choices || !analysisData.choices[0] || !analysisData.choices[0].message) {
+            console.error('Invalid API response:', analysisData);
+            throw new Error('Invalid response from AI analysis');
         }
         
-        const content = data.choices[0].message.content;
+        const content = analysisData.choices[0].message.content;
         const evaluation = JSON.parse(content);
+        
+        // Ensure transcript is included
+        if (mode === 'speaking') {
+            evaluation.transcript = transcript;
+        }
         
         // Validate evaluation structure
         if (mode === 'speaking') {
             if (typeof evaluation.score !== 'number') evaluation.score = 75;
-            if (!evaluation.transcript) evaluation.transcript = 'Could not transcribe audio';
+            if (!evaluation.transcript) evaluation.transcript = transcript;
             if (!Array.isArray(evaluation.wordsToImprove)) evaluation.wordsToImprove = [];
             if (!evaluation.intonationTips) evaluation.intonationTips = 'Keep practicing!';
             if (!evaluation.overallFeedback) evaluation.overallFeedback = 'Good effort!';
@@ -301,13 +284,13 @@ Respond in JSON format:
         return evaluation;
         
     } catch (error) {
-        console.error('Evaluation API error:', error);
+        console.error('Evaluation error:', error);
         
         // Return fallback evaluation
         if (mode === 'speaking') {
             return {
                 score: 75,
-                transcript: 'Audio processing unavailable. Please check your connection.',
+                transcript: 'Audio processing unavailable. Please check your connection and balance.',
                 wordsToImprove: [],
                 intonationTips: 'The evaluation service is currently unavailable. Your recording was successful.',
                 overallFeedback: 'Please try again or check your Pollinations balance.'
