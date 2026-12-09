@@ -68,7 +68,12 @@
                         <div class="status-dot"></div>
                         <span>Not Connected</span>
                     </div>
-                    <polli-connect budget="5" expiry="7" models="openai/gpt-5.4-nano,openai/gpt-audio-mini"></polli-connect>
+                    <polli-connect 
+                        app-key="pk_WOFuLlAn8T1Hihe4" 
+                        budget="5" 
+                        expiry="7" 
+                        models="openai/gpt-5.4-nano,openai/gpt-transcribe">
+                    </polli-connect>
                 </div>
             </div>
         </nav>
@@ -322,12 +327,8 @@
 
         <!-- Footer -->
         <footer class="footer">
-<a href="https://pollinations.ai/?ref=badge">
-  <img
-    src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg"
-    alt="Made with pollinations.ai"
-  >
-</a>
+            <p>Powered by <strong class="gradient-text-cyan">Pollinations AI</strong> • Quest #20022</p>
+            <p class="footer-small">Models: gpt-5.4-nano • gpt-audio-mini</p>
         </footer>
     </div>
 
